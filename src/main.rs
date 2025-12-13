@@ -31,52 +31,45 @@ fn main() -> Result<()>{
     // println!("{:?}", args);
 }
 
-fn open(filepath: &str) -> Result<Box<dyn BufRead>> {
-        match filepath {
-            "-" =>  Ok(Box::new(BufReader::new(io::stdin()))),
-            _   =>  Ok(Box::new(BufReader::new(File::open(filepath)?)),
-        }
-}
-
 fn run(args: Args) -> Result<()> {
-    for filepath in args.files {
-        let reader = open(&filepath);
-        for line_result in reader.lines() {
-            let processed_line = process_line(line_result?);
-            println!("{}", processed_line);
+    for filepath in &args.files {
+        match open(&filepath) {
+            Err(err) => eprintln!("Failed to open {filepath}: {err}"),
+            Ok(file) => {
+                let _ = process_lines(file, &args);
+            },
         }
     }
-
     Ok(())
 }
 
-fn process_line(line: /*TODO???*/ ) -> /* TODO: */  {
+fn open(filepath: &str) -> Result<Box<dyn BufRead>> {
+        match filepath {
+            "-" =>  Ok(Box::new(BufReader::new(io::stdin()))),
+            _   =>  Ok(Box::new(BufReader::new(File::open(filepath)?))),
+        }
+}
 
-        // TODO: Remove one of these counters!
-        let mut nonblank_counter = 0;
-        // counter for n
-        let mut total_counter = 0;
 
+fn process_lines(file: Box<dyn BufRead>, args: &Args) -> Result<()>  {
+    let mut total_counter = 0;
+    for line_result in file.lines() {
+        let line = line_result?;
+        let should_number = if args.number_nonblank_lines {
+            !line.is_empty()
+        } else if args.number_lines {
+            true
+        } else {
+            false
+        };
+
+        if should_number {
             total_counter += 1;
-
-            // b flag
-            if args.number_nonblank_lines {
-                // line is empty then prints the empty line with new line
-                if line.is_empty() {
-                    println!("{}", line);
-                } else {
-                    // non empty line then accumulate nonblank counter for b
-                    nonblank_counter += 1;
-                    print!("{:>6}\t", nonblank_counter);
-                    println!("{}", line);
-                }
-                // n flag
-            } else if args.number_lines {
-                print!("{:>6}\t", total_counter);
-                println!("{}", line);
-                // no flag
-            } else {
-                println!("{}", line);
-            }
+            println!("{:>6}\t{}", total_counter, line);
+        } else {
+            println!("{}", line);
+        }
+    }
+    Ok(())
 }
 
